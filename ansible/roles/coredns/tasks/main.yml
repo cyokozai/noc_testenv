@@ -1,0 +1,63 @@
+---
+- name: Ensure systemd-resolved drop-in dir exists
+  ansible.builtin.file:
+    path: /etc/systemd/resolved.conf.d
+    state: directory
+    mode: "0755"
+
+- name: Disable systemd-resolved stub listener (frees port 53)
+  ansible.builtin.copy:
+    dest: /etc/systemd/resolved.conf.d/10-disable-stub.conf
+    mode: "0644"
+    content: |
+      [Resolve]
+      DNSStubListener=no
+  notify: restart systemd-resolved
+
+- name: Point /etc/resolv.conf at the real resolver (not the stub)
+  ansible.builtin.file:
+    src: /run/systemd/resolve/resolv.conf
+    dest: /etc/resolv.conf
+    state: link
+    force: true
+
+- name: Flush handlers (apply resolved change before docker bind)
+  ansible.builtin.meta: flush_handlers
+
+- name: Ensure shared noc docker network exists
+  community.docker.docker_network:
+    name: noc
+    driver: bridge
+    state: present
+
+- name: Create coredns project dir
+  ansible.builtin.file:
+    path: "{{ docker_compose_root }}/coredns"
+    state: directory
+    mode: "0755"
+
+- name: Deploy Corefile
+  ansible.builtin.template:
+    src: Corefile.j2
+    dest: "{{ docker_compose_root }}/coredns/Corefile"
+    mode: "0644"
+  notify: restart coredns
+
+- name: Deploy internal zone file
+  ansible.builtin.template:
+    src: zone.j2
+    dest: "{{ docker_compose_root }}/coredns/db.{{ internal_zone }}"
+    mode: "0644"
+  notify: restart coredns
+
+- name: Deploy CoreDNS docker compose
+  ansible.builtin.template:
+    src: docker-compose.yaml.j2
+    dest: "{{ docker_compose_root }}/coredns/docker-compose.yaml"
+    mode: "0644"
+
+- name: Bring up CoreDNS
+  community.docker.docker_compose_v2:
+    project_src: "{{ docker_compose_root }}/coredns"
+    state: present
+    pull: missing

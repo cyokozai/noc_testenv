@@ -1,0 +1,6 @@
+---
+- name: Deploy Shumoku
+  hosts: shumoku_servers
+  become: true
+  roles:
+    - role: shumoku

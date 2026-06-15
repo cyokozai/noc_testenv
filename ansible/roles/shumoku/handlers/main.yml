@@ -1,0 +1,6 @@
+---
+- name: restart shumoku
+  community.docker.docker_compose_v2:
+    project_src: "{{ docker_compose_root }}/shumoku/apps/server"
+    state: restarted
+    build: always

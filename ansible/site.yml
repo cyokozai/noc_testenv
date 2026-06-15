@@ -1,0 +1,31 @@
+---
+- name: Bootstrap docker hosts
+  hosts: docker_hosts
+  become: true
+  roles:
+    - role: common
+    - role: docker
+
+- name: Deploy CoreDNS
+  hosts: dns_servers
+  become: true
+  roles:
+    - role: coredns
+
+- name: Deploy monitoring stack
+  hosts: monitoring_servers
+  become: true
+  roles:
+    - role: monitoring
+
+- name: Deploy NetBox
+  hosts: netbox_servers
+  become: true
+  roles:
+    - role: netbox
+
+- name: Deploy Shumoku
+  hosts: shumoku_servers
+  become: true
+  roles:
+    - role: shumoku

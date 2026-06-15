@@ -1,0 +1,6 @@
+---
+- name: Deploy CoreDNS
+  hosts: dns_servers
+  become: true
+  roles:
+    - role: coredns

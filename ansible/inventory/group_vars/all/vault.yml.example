@@ -1,0 +1,16 @@
+---
+# 平文テンプレート。実値を埋めたら以下で暗号化:
+#   cp vault.yml.example vault.yml
+#   vim vault.yml
+#   ansible-vault encrypt vault.yml
+
+snmp_community_v2c: "REPLACE_ME"
+
+snmp_v3_user: "REPLACE_ME"
+snmp_v3_auth_pass: "REPLACE_ME"
+snmp_v3_priv_pass: "REPLACE_ME"
+
+grafana_admin_password: "REPLACE_ME"
+
+kea_ca_user: "noc"
+kea_ca_password: "REPLACE_ME"
