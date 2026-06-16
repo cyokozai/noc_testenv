@@ -69,7 +69,9 @@
     dest: "{{ netbox_admin_token_file }}"
     mode: "0600"
   delegate_to: localhost
-  become: false
+  vars:
+    ansible_connection: local
+    ansible_become: false
 
 - name: Show NetBox admin token + URL for operator
   ansible.builtin.debug:

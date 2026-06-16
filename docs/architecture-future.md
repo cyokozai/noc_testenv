@@ -175,6 +175,26 @@ services:
 
 両 PC で完全に独立 Prometheus を稼働。両方が同じ target を scrape し、各々が自前の TSDB を持つ。
 
+#### scrape 対象(Phase 2 目標)
+
+| ジョブ | エクスポータ | メトリクス | デプロイ場所 |
+|---|---|---|---|
+| **prometheus** | (self) | scrape 状態、TSDB 容量、active series 数 | 各 PC |
+| **node** | node-exporter | OS CPU/メモリ/ディスク/NW | 各 PC |
+| **coredns** | CoreDNS 組込 (`:9153/metrics`) | クエリ数、応答時間、cache ヒット率、forward エラー | 各 PC |
+| **kea** | [`kea-exporter`](https://github.com/mweinelt/kea-exporter) (Python) | DHCP リース数、subnet 使用率、ack/nak 数 | 各 PC |
+| **container** | **cAdvisor** または **代替** ※ | コンテナ単位 CPU/mem/NW | 各 PC |
+| **blackbox** | blackbox_exporter | 外形 ICMP / HTTP / TCP プローブ | PC2 集約 |
+| **postgres** | postgres_exporter | NetBox/Zabbix DB のクエリ性能、コネクション数 | PC2 |
+
+※ **cAdvisor 互換性問題**: Docker 25+ の containerd-snapshotter モード(`storage driver: overlayfs`)では cAdvisor が個別コンテナを列挙できない既知の問題あり。Phase 2 では以下のいずれか:
+- (a) `/etc/docker/daemon.json` で `"features": {"containerd-snapshotter": false}` に設定して旧 `overlay2` ドライバに戻す(VM 再構築相当の影響)
+- (b) Docker daemon 内蔵 `/metrics` エンドポイント(`metrics-addr` 設定)で engine-level のみ取得し、コンテナ単位は諦める
+- (c) 代替エクスポータ([`stevegreenstreet/docker_stats_exporter`](https://github.com/StevenG-Mod/docker_stats_exporter) 等)を検証
+- (d) cAdvisor 上流の修正待ち
+
+**Grafana 側で 2 datasource として登録:**
+
 **Grafana 側で 2 datasource として登録:**
 
 ```yaml
@@ -232,7 +252,63 @@ SNMP / ICMP discovery で NW 機器を自動取り込み、テンプレート(`T
 - メール(オペレータ宛)
 - (任意) PagerDuty / OnCall
 
-### H. Shumoku — 各 PC 独立 / data sources は Ansible で同期
+### H. Loki + Promtail — ログ集約
+
+メトリクスでは捉えられない **「何が起きたか」** の情報源。会場 NOC の事後分析・トラブルシュートで決定的に役立つ。
+
+#### 構成
+
+```
+[各 PC]
+  ├─ Promtail (sidecar): /var/lib/docker/containers/*/*-json.log を tail
+  │    └─ systemd journal も読む(host OS のログ)
+  │
+  │     ↓ HTTP push (gzip 圧縮、~10s ごと)
+  │
+  [PC2]
+  └─ Loki (single binary, filesystem backend)
+       /var/lib/loki/chunks に永続化
+       保持期間: 14 日(retention)
+```
+
+#### 取得対象
+
+| ソース | 内容 |
+|---|---|
+| Docker container logs (両 PC) | 全コンテナの stdout/stderr |
+| systemd journal (両 PC) | sshd, kernel, NetworkManager, docker daemon |
+| (任意) syslog 受信 | VyOS / FS SW からの syslog forward 先 |
+
+#### Grafana での使い方
+
+```logql
+# 「18:30 ごろ DNS の応答が遅かった」を調査
+{container="coredns"} |= "WARN"
+  | logfmt
+  | __timestamp__ > 1735563000 and __timestamp__ < 1735563600
+
+# Kea のエラー集計(時系列)
+count_over_time({container="kea-dhcp4"} |= "ERROR" [5m])
+
+# 来場者 DHCP の DISCOVER 数を時系列で
+count_over_time({container="kea-dhcp4"} |= "DHCPDISCOVER" [1m])
+```
+
+#### Phase 2 の HA 戦略
+
+- **Loki single instance** (PC2 のみ)
+- chunks ディレクトリを `rsync` で PC1 backup
+- PC2 障害時の RTO: 5-10 分(chunks 復元 + Loki 起動)
+- 真の HA が必要なら **MinIO + Loki multi-node** に移行(Phase 3)
+
+#### リソース見積
+
+| サービス | RAM | CPU | ディスク |
+|---|---|---|---|
+| Loki (PC2) | 200 MB - 1 GB | 0.5-1 vCPU | 1 GB/日(粗推定) |
+| Promtail (各 PC) | 50-100 MB | 0.1 vCPU | わずか |
+
+### I. Shumoku — 各 PC 独立 / data sources は Ansible で同期
 
 両 PC で Shumoku を稼働。data source 登録は Ansible で API 経由 POST する(現状は UI 手動だが、Phase 2 で自動化):
 

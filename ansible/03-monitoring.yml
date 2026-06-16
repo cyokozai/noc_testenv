@@ -1,0 +1,37 @@
+---
+# Stage 03 — 監視 + SoT + 可視化
+#
+# 役割: 観測系・台帳系・可視化を起動。来場者には見えない、Admin 用。
+# - Prometheus + node-exporter (両 PC で独立 scrape)
+# - Grafana (各 PC、両 Prometheus を datasource に)
+# - NetBox (PC2 primary, lab では PC1)
+# - Shumoku (両 PC active/active)
+# - Zabbix / Loki (Phase 2 で追加予定)
+#
+# 失敗時の影響: 観測ロスト。本番サービス(DNS/DHCP)は無影響
+- name: Stage 03a — 監視 stack (Prometheus + Grafana + node-exporter)
+  hosts: monitoring_servers
+  become: true
+  serial: 1   # build / pull が重いので順次
+  tags: [monitoring, stage03, prometheus, grafana]
+  roles:
+    - role: monitoring
+
+- name: Stage 03b — NetBox (Source of Truth)
+  hosts: netbox_servers
+  become: true
+  tags: [monitoring, stage03, netbox]
+  roles:
+    - role: netbox
+
+- name: Stage 03c — Shumoku (NW トポロジ可視化)
+  hosts: shumoku_servers
+  become: true
+  serial: 1   # docker build が重いため
+  tags: [monitoring, stage03, shumoku]
+  roles:
+    - role: shumoku
+
+# 将来:
+# - name: Stage 03d — Zabbix (NW 機器 SNMP 監視)
+# - name: Stage 03e — Loki + Promtail (ログ集約)

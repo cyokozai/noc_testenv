@@ -1,0 +1,40 @@
+! keepalived configuration for {{ inventory_hostname }}
+! Managed by Ansible (roles/keepalived). DO NOT EDIT MANUALLY.
+
+global_defs {
+    router_id {{ inventory_hostname }}
+    enable_script_security
+    script_user root
+}
+
+! ---------------- VRRP Group 1: {{ vrrp.vip_g1 }} (PC1 master / PC2 backup) ----------------
+vrrp_instance VI_G1 {
+    state {{ 'MASTER' if vrrp_priority_g1 >= 200 else 'BACKUP' }}
+    interface {{ vrrp.interface }}
+    virtual_router_id {{ vrrp.virtual_router_id_g1 }}
+    priority {{ vrrp_priority_g1 }}
+    advert_int {{ vrrp.advert_int }}
+    authentication {
+        auth_type PASS
+        auth_pass {{ vrrp.auth_pass }}
+    }
+    virtual_ipaddress {
+        {{ vrrp.vip_g1 }}/{{ vrrp.vip_cidr }} dev {{ vrrp.interface }}
+    }
+}
+
+! ---------------- VRRP Group 2: {{ vrrp.vip_g2 }} (PC2 master / PC1 backup) ----------------
+vrrp_instance VI_G2 {
+    state {{ 'MASTER' if vrrp_priority_g2 >= 200 else 'BACKUP' }}
+    interface {{ vrrp.interface }}
+    virtual_router_id {{ vrrp.virtual_router_id_g2 }}
+    priority {{ vrrp_priority_g2 }}
+    advert_int {{ vrrp.advert_int }}
+    authentication {
+        auth_type PASS
+        auth_pass {{ vrrp.auth_pass }}
+    }
+    virtual_ipaddress {
+        {{ vrrp.vip_g2 }}/{{ vrrp.vip_cidr }} dev {{ vrrp.interface }}
+    }
+}

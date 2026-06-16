@@ -3,7 +3,6 @@ services:
     networks:
       - default
       - noc
-      - netbox-docker_default
     extra_hosts:
       - "host.docker.internal:host-gateway"
 
@@ -11,6 +10,3 @@ networks:
   noc:
     external: true
     name: noc
-  netbox-docker_default:
-    external: true
-    name: netbox-docker_default

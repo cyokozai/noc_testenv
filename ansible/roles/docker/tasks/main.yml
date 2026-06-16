@@ -27,6 +27,7 @@
 - name: Update apt cache after repo add
   ansible.builtin.apt:
     update_cache: true
+  changed_when: false
 
 - name: Install Docker CE and compose plugin
   ansible.builtin.apt:

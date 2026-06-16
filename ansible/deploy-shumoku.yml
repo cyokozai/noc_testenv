@@ -2,5 +2,6 @@
 - name: Deploy Shumoku
   hosts: shumoku_servers
   become: true
+  serial: 1   # build が重いので 1 台ずつ。SSH disconnect 防止
   roles:
     - role: shumoku

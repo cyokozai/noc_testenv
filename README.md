@@ -319,6 +319,12 @@ roles/monitoring の compose で `node-exporter` を `noc` bridge に attach す
 **A.** ansible-core 2.21 で旧モジュール非推奨化。role は `deb822_repository` に移行済み。
 警告のみで実害なし。
 
+### Q. cAdvisor が個別コンテナを検出しない
+**A.** Docker 25+ の **containerd-snapshotter モード**(`docker info` で `Storage Driver: overlayfs` と表示)では、cAdvisor が旧形式の `/var/lib/docker/image/<driver>/layerdb/mounts/` を期待して失敗する。root cgroup (`id="/"`) しか見えない。
+Phase 1 ではこの理由で cAdvisor を **無効化**している。Phase 2 で:
+- `daemon.json` に `"features": {"containerd-snapshotter": false}` を入れて旧ドライバに戻す、または
+- 代替の docker-stats-exporter を検証する
+
 ---
 
 ## 将来計画 — Phase 2 (案 D")
@@ -332,6 +338,8 @@ roles/monitoring の compose で `node-exporter` を `noc` bridge に attach す
 - **Prometheus active/active**(各 PC 独立 scrape、Grafana 側で 2 datasource)
 - **NetBox / Zabbix**: PC2 primary + PC1 cold standby (pg_dump 5分毎 rsync)
 - **Zabbix を採用**(NW 機器の SNMP / ICMP); Prometheus はサーバ OS / コンテナ専用に役割分担(被らない)
+- **Loki + Promtail** で全コンテナ + systemd journal ログ集約(Grafana で metrics と統合検索)
+- **kea-exporter**(Phase 2 で Kea と同時)で DHCP リース数・subnet 使用率を Prometheus に取得
 
 リソース計画: [`docs/resource-planning.md`](docs/resource-planning.md)
 

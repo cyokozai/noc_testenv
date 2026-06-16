@@ -30,6 +30,15 @@
     driver: bridge
     state: present
 
+- name: Allow DNS (53/udp + 53/tcp) on mgmt eth0 (for client lookups)
+  community.general.ufw:
+    rule: allow
+    direction: in
+    interface: eth0
+    proto: "{{ item }}"
+    to_port: "53"
+  loop: [udp, tcp]
+
 - name: Create coredns project dir
   ansible.builtin.file:
     path: "{{ docker_compose_root }}/coredns"

@@ -1,0 +1,6 @@
+---
+- name: Deploy keepalived (VRRP 2-group)
+  hosts: keepalived_servers
+  become: true
+  roles:
+    - role: keepalived

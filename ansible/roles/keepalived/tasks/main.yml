@@ -1,0 +1,36 @@
+---
+- name: Install keepalived package
+  ansible.builtin.apt:
+    name: keepalived
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Allow inbound on service NIC (incl. VRRP multicast proto 112)
+  community.general.ufw:
+    rule: allow
+    direction: in
+    interface: "{{ vrrp.interface }}"
+
+- name: Ensure ip_nonlocal_bind is enabled (HAProxy/keepalived best practice)
+  ansible.posix.sysctl:
+    name: net.ipv4.ip_nonlocal_bind
+    value: "1"
+    sysctl_set: true
+    state: present
+    reload: true
+
+- name: Deploy keepalived.conf
+  ansible.builtin.template:
+    src: keepalived.conf.j2
+    dest: /etc/keepalived/keepalived.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: restart keepalived
+
+- name: Enable and start keepalived
+  ansible.builtin.service:
+    name: keepalived
+    state: started
+    enabled: true

@@ -1,0 +1,22 @@
+---
+# Stage 02 — アプリケーション(来場者影響系)
+#
+# 役割: クライアントが直接利用するサービスを起動。
+# - CoreDNS (両 PC active/active, 内部ゾーン + 外部 forwarder)
+# - Kea DHCP (Phase 2 で追加予定、現在スコープ外)
+#
+# 失敗時の影響: サービスダウン。CoreDNS / Kea のみ
+- name: Stage 02a — CoreDNS デプロイ
+  hosts: dns_servers
+  become: true
+  tags: [application, stage02, coredns, dns]
+  roles:
+    - role: coredns
+
+# 将来: Kea DHCP は HA hook 込みで実装
+# - name: Stage 02b — Kea DHCP デプロイ
+#   hosts: dhcp_servers
+#   become: true
+#   tags: [application, stage02, kea, dhcp]
+#   roles:
+#     - role: kea

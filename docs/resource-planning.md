@@ -125,22 +125,45 @@ Memory は **87% でかなりギリギリ**。OOM 回避のため監視必須、
 | **Zabbix server** | 1.0 | 1 G | 0.3 | 512M | SNMP poll, 内部 trigger |
 | **Zabbix web** | 0.5 | 512M | 0.1 | 128M | PHP-FPM + nginx |
 | **Postgres (Zabbix)** | 1.0 | 1 G | 0.3 | 512M | 履歴データ蓄積 |
-| (将来) Loki | 1.0 | 1 G | 0.2 | 512M | ログ取り込み |
-| **合計** | **17.5** | **~13.3 GB** | **3.85** | **~6 GB** | |
+| **Loki** | 1.0 | 1 G | 0.2 | 512M | ログ取り込み(両 PC の container/journal を集約) |
+| **Promtail (PC2 内)** | 0.2 | 128M | 0.05 | 32M | tail + push のみ |
+| **合計** | **18.7** | **~14.4 GB** | **4.1** | **~6.5 GB** | |
 
 ### PC2 物理に対する使用率
 
 | | CPU | Memory |
 |---|---|---|
-| limits 合計 | 17.5 / 11 vCPU (**159% overcommit**) | 13.3 / 14 GB (**95%**) |
-| reservations 合計 | 3.85 / 11 vCPU (**35%**) | 6 / 14 GB (**43%**) |
+| limits 合計 | 18.7 / 11 vCPU (**170% overcommit**) | 14.4 / 14 GB (**103% — 物理超え**) |
+| reservations 合計 | 4.1 / 11 vCPU (**37%**) | 6.5 / 14 GB (**46%**) |
 
 CPU は overcommit OK(時間共有)。
-**Memory が 95% でほぼ天井**。慎重な運用が必要:
-- Prometheus retention を短く(例 15d → 7d)
-- Postgres の shared_buffers / work_mem を制限
-- Loki は本当に必要になってから追加
+**Memory が 103% で物理超え**。Loki を入れる場合は他サービスを圧縮する必要あり:
+- Prometheus retention を 15d → 7d(`--storage.tsdb.retention.time=7d`)で削減効果大
+- Postgres の `shared_buffers` を 256MB に制限
+- Loki retention を 14d → 7d
 - NetBox worker / housekeeping は idle 時にメモリを返すよう Python GC を tune
+- それでもダメなら **Zabbix の history retention 短縮** or **Loki は MinIO 経由で外部 storage に**
+
+#### PC1 への Loki 分散も検討
+
+Phase 2 で Loki を **PC1 に置く**選択肢もあり(PC2 が DB heavy なので)。
+PC1 の余裕(memory 34% 使用、cold standby 込みでも 87%)を考えるとアリ:
+
+```
+PC1:
+  - active 群 + Loki (PC2 の DB 圧迫を避ける)
+  - cold standby NetBox/Zabbix
+
+PC2:
+  - active 群 + NetBox primary + Zabbix primary
+  - Promtail で PC1 の Loki へ push
+```
+
+この場合 PC1 リソースに `Loki +1 GB` を追加、PC2 から Loki を抜く。
+
+#### Promtail は各 PC 必須
+
+Loki が片寄せの場合も、Promtail は各 PC に DaemonSet 的に配置(各 PC のローカルログを集めて Loki へ push)。
 
 ---
 

@@ -1,7 +1,10 @@
 $ORIGIN {{ internal_zone }}.
 $TTL    3600
+{# SOA serial はゾーンファイルの内容に依存させ、レコード変更時のみ増加させる #}
+{% set serial_seed = (internal_records | to_json + internal_zone) | hash('md5') %}
+{% set serial = (serial_seed[:8] | int(base=16)) %}
 @   IN  SOA ns.{{ internal_zone }}. admin.{{ internal_zone }}. (
-            {{ ansible_facts['date_time']['epoch'] }}  ; serial
+            {{ serial }}  ; serial (hash-derived; changes only when records change)
             3600       ; refresh
             900        ; retry
             604800     ; expire
