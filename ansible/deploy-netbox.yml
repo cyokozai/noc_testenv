@@ -1,0 +1,6 @@
+---
+- name: Deploy NetBox
+  hosts: netbox_servers
+  become: true
+  roles:
+    - role: netbox

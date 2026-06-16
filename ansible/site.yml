@@ -1,0 +1,24 @@
+---
+# 一括デプロイ - 4 つの stage を順次実行
+#
+# 使い方:
+#   ansible-playbook site.yml                              # lab デフォルト
+#   ansible-playbook -i inventory/prod/hosts.yml site.yml  # 本番
+#
+# tag による部分実行:
+#   ansible-playbook site.yml --tags setup          # OS だけ
+#   ansible-playbook site.yml --tags provisioning   # Docker + VRRP
+#   ansible-playbook site.yml --tags application    # CoreDNS
+#   ansible-playbook site.yml --tags monitoring     # Prometheus + Grafana + NetBox + Shumoku
+#   ansible-playbook site.yml --tags docker         # Docker だけ
+#   ansible-playbook site.yml --tags coredns        # CoreDNS だけ
+#
+# 個別 stage の playbook:
+#   ansible-playbook 00-setup.yml
+#   ansible-playbook 01-provisioning.yml
+#   ansible-playbook 02-application.yml
+#   ansible-playbook 03-monitoring.yml
+- import_playbook: 00-setup.yml
+- import_playbook: 01-provisioning.yml
+- import_playbook: 02-application.yml
+- import_playbook: 03-monitoring.yml

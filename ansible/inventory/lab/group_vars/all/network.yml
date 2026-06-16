@@ -1,0 +1,27 @@
+---
+# 検証環境固有: mgmt LAN 経由でブラウザアクセス可能なので
+# FQDN は mgmt IP (10.1.128.x) に向ける
+
+servers:
+  dns_dhcp:
+    ipv4: 10.26.30.10
+    hostname: sv-noc-01
+  monitoring:
+    ipv4: 10.26.30.20
+    hostname: sv-mon-01
+
+internal_records:
+  - { name: gw,         type: A, value: "{{ network.server.gateway_v4 }}" }
+  - { name: dns,        type: A, value: 10.1.128.170 }
+  - { name: dns-pc2,    type: A, value: 10.1.128.172 }
+  - { name: dhcp,       type: A, value: 10.1.128.170 }
+  - { name: pc1,        type: A, value: 10.1.128.170 }
+  - { name: pc2,        type: A, value: 10.1.128.172 }
+  - { name: prometheus,     type: A, value: 10.1.128.170 }
+  - { name: prometheus-pc2, type: A, value: 10.1.128.172 }
+  - { name: grafana,        type: A, value: 10.1.128.170 }
+  - { name: grafana-pc2,    type: A, value: 10.1.128.172 }
+  - { name: shumoku,      type: A, value: 10.1.128.170 }
+  - { name: shumoku-pc2,  type: A, value: 10.1.128.172 }
+  - { name: netbox,       type: A, value: 10.1.128.170 }
+  - { name: monitoring,   type: A, value: 10.1.128.170 }

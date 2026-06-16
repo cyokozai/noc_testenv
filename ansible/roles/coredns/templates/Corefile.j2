@@ -1,0 +1,19 @@
+. {
+    errors
+    log
+    cache 30
+    health :8080
+    ready :8181
+    prometheus :9153
+    forward . {{ upstream_dns_servers | join(' ') }} {
+        max_concurrent 1000
+    }
+    reload 6s
+}
+
+{{ internal_zone }} {
+    errors
+    log
+    file /etc/coredns/db.{{ internal_zone }}
+    reload 6s
+}

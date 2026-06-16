@@ -1,0 +1,82 @@
+---
+# ─────────────────────────────────────────────────────────────
+# 共通変数(lab / prod 両方で使う)
+# 環境固有(IP, FQDN マッピング)は inventory/{lab,prod}/group_vars/all/ に分離
+# ─────────────────────────────────────────────────────────────
+
+timezone: Asia/Tokyo
+docker_compose_root: /opt/noc
+
+docker_users:
+  - "{{ ansible_user }}"
+
+# ─────────────── VLAN 体系(IP プレフィクス自体は環境共通) ───────────────
+network:
+  management:
+    vlan_id: 10
+    cidr_v4: 10.26.10.0/24
+    gateway_v4: 10.26.10.1
+    cidr_v6: "2001:0d90:10::/64"
+    gateway_v6: "2001:0d90:10::1"
+    # mgmt は static オンリー(DHCP 提供せず)
+  customer:
+    vlan_id: 20
+    cidr_v4: 10.26.20.0/22
+    gateway_v4: 10.26.20.1
+    cidr_v6: "2001:0d90:20::/64"
+    gateway_v6: "2001:0d90:20::1"
+    dhcp_pool_v4_start: 10.26.20.10
+    dhcp_pool_v4_end: 10.26.23.254
+  server:
+    vlan_id: 30
+    cidr_v4: 10.26.30.0/24
+    gateway_v4: 10.26.30.1
+    cidr_v6: "2001:0d90:30::/64"
+    gateway_v6: "2001:0d90:30::1"
+    # server も static オンリー
+
+# ─────────────── VRRP(本番想定の VIP) ───────────────
+vrrp:
+  interface: eth1
+  virtual_router_id_g1: 30       # G1 master = PC01
+  virtual_router_id_g2: 31       # G2 master = PC02
+  vip_g1: 10.26.30.20            # DNS/DHCP primary
+  vip_g2: 10.26.30.21            # DNS/DHCP secondary
+  vip_cidr: 24
+  advert_int: 1
+  auth_pass: "NocVip2026"        # 本番では vault 化
+
+# ─────────────── DNS forwarder ───────────────
+upstream_dns_servers:
+  - 1.1.1.1
+  - 8.8.8.8
+
+# 内部ゾーン名 (どちらの環境でも noc.local)
+internal_zone: noc.local
+
+# internal_records は環境固有 → inventory/{lab,prod}/group_vars/all/network.yml で定義
+
+# ─────────────── ミドルウェアのバージョン ───────────────
+versions:
+  coredns: "1.11.3"
+  kea: "2.6.1"
+  prometheus: "v2.55.1"
+  grafana: "11.3.0"
+  node_exporter: "v1.8.2"
+  # cadvisor: 一旦無効化。Docker 25+ containerd-snapshotter モードと互換性なし
+
+# Shumoku
+shumoku_repo: https://github.com/konoe-akitoshi/shumoku.git
+shumoku_version: main
+shumoku_port: 8080
+shumoku_demo_mode: true
+
+# NetBox
+netbox_repo: https://github.com/netbox-community/netbox-docker.git
+netbox_version: release
+netbox_port: 8000
+netbox_admin_user: admin
+netbox_admin_email: admin@example.com
+netbox_admin_password: "NocAdmin2026!"   # vault 化推奨
+netbox_admin_token_description: "ansible-managed v1 token"
+netbox_admin_token_file: "{{ playbook_dir }}/.netbox-admin-token"

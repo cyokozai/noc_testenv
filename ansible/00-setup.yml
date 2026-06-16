@@ -1,0 +1,18 @@
+---
+# Stage 00 — OS 初期設定
+#
+# 役割: OS のベース層を整える。サービスは入れない。
+# - timezone
+# - base packages (curl, vim, htop, dnsutils, chrony, etc.)
+# - chrony (時刻同期)
+# - docker_compose_root (/opt/noc) ディレクトリ作成
+#
+# 失敗時の影響: OS 層のみ。何度実行しても冪等
+- name: Stage 00 — OS 初期設定
+  hosts: docker_hosts
+  become: true
+  gather_facts: true
+  tags: [setup, stage00]
+  roles:
+    - role: common
+      tags: [common, base]

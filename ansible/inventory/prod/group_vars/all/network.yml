@@ -1,0 +1,41 @@
+---
+# 本番環境固有: 来場者・他チームに見せる IP は VRRP VIP
+# サーバ管理は mgmt LAN (10.26.10.x) 経由
+# 内部ゾーンの A レコードは「クライアントから到達できる IP」= 通常は VIP もしくは
+# server VLAN の実 IP に向ける
+
+servers:
+  dns_dhcp:
+    ipv4: 10.26.30.20         # VIP1
+    hostname: sv-noc-01
+  monitoring:
+    ipv4: 10.26.30.11         # 監視 UI は PC02 集約
+    hostname: sv-noc-02
+
+internal_records:
+  - { name: gw,         type: A, value: "{{ network.server.gateway_v4 }}" }
+
+  # ── DNS/DHCP は VIP に向ける(クライアント到達点) ──
+  - { name: dns,        type: A, value: 10.26.30.20 }   # VIP1 primary
+  - { name: dns-pc2,    type: A, value: 10.26.30.21 }   # VIP2 secondary
+  - { name: dhcp,       type: A, value: 10.26.30.20 }
+
+  # ── 物理 PC の実 IP(service VLAN, NOC オペレータ用) ──
+  - { name: pc1,        type: A, value: 10.26.30.10 }
+  - { name: pc2,        type: A, value: 10.26.30.11 }
+  - { name: pc1-mgmt,   type: A, value: 10.26.10.11 }
+  - { name: pc2-mgmt,   type: A, value: 10.26.10.12 }
+
+  # ── 監視 stack(各 PC で active/active) ──
+  - { name: prometheus,     type: A, value: 10.26.30.10 }
+  - { name: prometheus-pc2, type: A, value: 10.26.30.11 }
+  - { name: grafana,        type: A, value: 10.26.30.10 }
+  - { name: grafana-pc2,    type: A, value: 10.26.30.11 }
+  - { name: shumoku,        type: A, value: 10.26.30.10 }
+  - { name: shumoku-pc2,    type: A, value: 10.26.30.11 }
+
+  # ── DB primary は PC02 ──
+  - { name: netbox,         type: A, value: 10.26.30.11 }
+  - { name: zabbix,         type: A, value: 10.26.30.11 }
+  - { name: loki,           type: A, value: 10.26.30.11 }
+  - { name: monitoring,     type: A, value: 10.26.30.11 }

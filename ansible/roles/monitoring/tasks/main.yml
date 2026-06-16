@@ -1,0 +1,57 @@
+---
+- name: Ensure shared noc docker network exists
+  community.docker.docker_network:
+    name: noc
+    driver: bridge
+    state: present
+
+- name: Create monitoring project dirs
+  ansible.builtin.file:
+    path: "{{ docker_compose_root }}/monitoring/{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - prometheus
+    - grafana/provisioning/datasources
+    - grafana/provisioning/dashboards
+
+- name: Deploy prometheus.yml
+  ansible.builtin.template:
+    src: prometheus.yml.j2
+    dest: "{{ docker_compose_root }}/monitoring/prometheus/prometheus.yml"
+    mode: "0644"
+  notify: reload prometheus
+
+- name: Deploy Grafana datasource provisioning
+  ansible.builtin.template:
+    src: grafana-datasource.yaml.j2
+    dest: "{{ docker_compose_root }}/monitoring/grafana/provisioning/datasources/prometheus.yaml"
+    mode: "0644"
+
+- name: Deploy Grafana dashboard provider config
+  ansible.builtin.copy:
+    dest: "{{ docker_compose_root }}/monitoring/grafana/provisioning/dashboards/default.yaml"
+    mode: "0644"
+    content: |
+      apiVersion: 1
+      providers:
+        - name: default
+          orgId: 1
+          folder: ''
+          type: file
+          disableDeletion: false
+          updateIntervalSeconds: 30
+          options:
+            path: /etc/grafana/provisioning/dashboards
+
+- name: Deploy monitoring docker compose
+  ansible.builtin.template:
+    src: docker-compose.yaml.j2
+    dest: "{{ docker_compose_root }}/monitoring/docker-compose.yaml"
+    mode: "0644"
+
+- name: Bring up monitoring stack
+  community.docker.docker_compose_v2:
+    project_src: "{{ docker_compose_root }}/monitoring"
+    state: present
+    pull: missing

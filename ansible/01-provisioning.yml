@@ -1,0 +1,22 @@
+---
+# Stage 01 — プロビジョニング(共通インフラ)
+#
+# 役割: コンテナとネットワーク冗長化の基盤を整える。アプリは入れない。
+# - Docker CE + compose plugin
+# - docker network "noc"(共有)
+# - keepalived (VRRP 2-group)
+#
+# 失敗時の影響: 基盤層のみ。コンテナとサービスは未デプロイ
+- name: Stage 01a — Docker CE 導入
+  hosts: docker_hosts
+  become: true
+  tags: [provisioning, stage01, docker]
+  roles:
+    - role: docker
+
+- name: Stage 01b — keepalived (VRRP 2-group, 相互スタンバイ)
+  hosts: keepalived_servers
+  become: true
+  tags: [provisioning, stage01, keepalived, vrrp]
+  roles:
+    - role: keepalived

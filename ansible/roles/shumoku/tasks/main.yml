@@ -1,0 +1,37 @@
+---
+- name: Clone Shumoku repository
+  ansible.builtin.git:
+    repo: "{{ shumoku_repo }}"
+    dest: "{{ docker_compose_root }}/shumoku"
+    version: "{{ shumoku_version }}"
+    update: true
+    force: true
+  notify: restart shumoku
+
+- name: Render .env (port, demo mode)
+  ansible.builtin.copy:
+    dest: "{{ docker_compose_root }}/shumoku/apps/server/.env"
+    mode: "0644"
+    content: |
+      SHUMOKU_PORT={{ shumoku_port }}
+      DEMO_MODE={{ shumoku_demo_mode | bool | string | lower }}
+  notify: restart shumoku
+
+- name: Render docker-compose.override.yml (attach to noc network)
+  ansible.builtin.template:
+    src: docker-compose.override.yml.j2
+    dest: "{{ docker_compose_root }}/shumoku/apps/server/docker-compose.override.yml"
+    mode: "0644"
+  notify: restart shumoku
+
+- name: Ensure shared noc docker network exists
+  community.docker.docker_network:
+    name: noc
+    driver: bridge
+    state: present
+
+- name: Build and start Shumoku
+  community.docker.docker_compose_v2:
+    project_src: "{{ docker_compose_root }}/shumoku/apps/server"
+    state: present
+    build: always

@@ -1,0 +1,82 @@
+---
+- name: Ensure shared noc docker network exists
+  community.docker.docker_network:
+    name: noc
+    driver: bridge
+    state: present
+
+- name: Clone netbox-docker
+  ansible.builtin.git:
+    repo: "{{ netbox_repo }}"
+    dest: "{{ docker_compose_root }}/netbox-docker"
+    version: "{{ netbox_version }}"
+    update: true
+    force: true
+
+- name: Deploy docker-compose.override.yml (port mapping)
+  ansible.builtin.template:
+    src: docker-compose.override.yml.j2
+    dest: "{{ docker_compose_root }}/netbox-docker/docker-compose.override.yml"
+    mode: "0644"
+  notify: restart netbox
+
+- name: Bring up NetBox
+  community.docker.docker_compose_v2:
+    project_src: "{{ docker_compose_root }}/netbox-docker"
+    state: present
+    pull: missing
+  register: netbox_up
+
+- name: Wait for NetBox HTTP to respond (initial migration takes ~2 min)
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ netbox_port }}/login/"
+    status_code: 200
+    return_content: false
+  register: nb_probe
+  retries: 30
+  delay: 10
+  until: nb_probe.status == 200
+
+- name: Ensure admin v1 API token exists (auto-generated; idempotent)
+  ansible.builtin.shell: |
+    docker exec -i netbox-docker-netbox-1 /opt/netbox/netbox/manage.py shell <<'PYEOF' 2>/dev/null
+    from users.models import Token, User
+    admin = User.objects.get(username='{{ netbox_admin_user }}')
+    existing = Token.objects.filter(
+        user=admin, version=1, description='{{ netbox_admin_token_description }}'
+    ).first()
+    if existing:
+        print(existing.plaintext)
+    else:
+        t = Token.objects.create(
+            user=admin,
+            version=1,
+            write_enabled=True,
+            description='{{ netbox_admin_token_description }}',
+        )
+        print(t.plaintext)
+    PYEOF
+  register: token_result
+  changed_when: false
+
+- name: Extract token plaintext
+  ansible.builtin.set_fact:
+    netbox_admin_api_token: "{{ token_result.stdout_lines[-1] | trim }}"
+
+- name: Save token to local file (gitignored; used by operators / next roles)
+  ansible.builtin.copy:
+    content: "{{ netbox_admin_api_token }}\n"
+    dest: "{{ netbox_admin_token_file }}"
+    mode: "0600"
+  delegate_to: localhost
+  vars:
+    ansible_connection: local
+    ansible_become: false
+
+- name: Show NetBox admin token + URL for operator
+  ansible.builtin.debug:
+    msg:
+      - "NetBox URL: http://{{ ansible_host }}:{{ netbox_port }}/"
+      - "Admin user: {{ netbox_admin_user }}  password: {{ netbox_admin_password }}"
+      - "v1 API token: {{ netbox_admin_api_token }}"
+      - "(saved to {{ netbox_admin_token_file }})"
